@@ -57,3 +57,31 @@ jobs:
               sys.exit(1)
           print("Content validation passed.")
           PY
+
+      - name: Validate production SEO
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          import xml.etree.ElementTree as ET
+          class Check(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.robots = []; self.canonicals = []; self.lang = None
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == 'html': self.lang = a.get('lang')
+                  if tag == 'meta' and a.get('name', '').lower() in ('robots', 'googlebot'):
+                      self.robots.extend(a.get('content', '').lower().replace(',', ' ').split())
+                  if tag == 'link' and a.get('rel', '').lower() == 'canonical':
+                      self.canonicals.append(a.get('href'))
+          c = Check(); c.feed(Path('index.html').read_text(encoding='utf-8'))
+          assert c.lang == 'pl', 'Polish must remain the default language'
+          assert not {'noindex', 'none'} & set(c.robots), 'Production must remain indexable'
+          assert c.canonicals == ['https://parafiametz.fr/'], 'Unexpected homepage canonical'
+          robots = Path('robots.txt').read_text(encoding='utf-8')
+          assert 'Disallow: /' not in robots and 'Sitemap: https://parafiametz.fr/sitemap.xml' in robots
+          urls = [e.text for e in ET.parse('sitemap.xml').findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+          assert 'https://parafiametz.fr/' in urls and all(u and u.startswith('https://parafiametz.fr/') for u in urls)
+          print('Production SEO validation passed.')
+          PY
