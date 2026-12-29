@@ -519,8 +519,7 @@
   }
   #sec-wydarzenia > h2,
   #sec-wydarzenia > .lede,
-  #sec-wydarzenia > .events-static-title,
-  #sec-wydarzenia > .events-upcoming-title{
+  #sec-wydarzenia > .events-static-title{
     max-width:900px;
     margin-left:auto;
     margin-right:auto;
@@ -684,9 +683,15 @@
   .community-dialog-body > :first-child{margin-top:0}
   @media(max-width:540px){.community-dialog-header{padding:20px 18px 16px}.community-dialog-body{padding:0 18px 22px}}
   .events-static-title{ margin-top:28px; }
-  .events-upcoming-title{ margin-top:36px; }
-  .events-upcoming-title, .events-past-title{ font-size:1.65rem; font-weight:700; letter-spacing:.01em; }
-  .events-past-title{ max-width:900px; margin:44px auto 20px; padding-top:28px; border-top:1px solid var(--line); text-align:center; }
+  .events-group-title{
+    max-width:900px; margin:36px auto 24px; padding-top:28px;
+    border-top:1px solid var(--line); text-align:center;
+    font-size:1.65rem; font-weight:700; letter-spacing:.01em;
+  }
+  .events-group-title:first-child{ margin-top:0; padding-top:0; border-top:0; }
+  .events-ongoing-title{ color:#365d41; }
+  .events-past-title{ color:var(--ink-soft); }
+  .events-empty{ text-align:center; margin:0 0 24px; }
   #sec-wydarzenia .icon-grid{
     grid-template-columns:repeat(3, minmax(0, 1fr));
     width:100%;
@@ -1121,7 +1126,6 @@
           </div>
           <div id="community-dialog-body" class="event-body community-dialog-body"></div>
         </dialog>
-        <h3 class="events-upcoming-title">Nadchodzące wydarzenia</h3>
         <div id="events" class="events-list" aria-live="polite"><p class="note">Wczytywanie wydarzeń…</p></div>
       </section>
 
@@ -1345,7 +1349,6 @@ if (PAGE_LANG === 'fr') {
   text('#aktualnosci-lede','Annonces paroissiales publiées en polonais.');
   text('#sec-wydarzenia > .lede','Rencontres, catéchèse et célébrations de notre communauté, publiées en polonais.');
   text('.events-static-title','Activités régulières de la communauté');
-  text('.events-upcoming-title','Événements à venir');
   text('#announcements > .note','Chargement des annonces…');
   text('#events > .note','Chargement des événements…');
   text('#community-items > .note','Chargement des informations…');
@@ -1823,8 +1826,9 @@ document.addEventListener('keydown', (event) => {
       .map(({ item }) => item);
 
     const fragment = document.createDocumentFragment();
+    const ongoingFragment = document.createDocumentFragment();
+    const upcomingFragment = document.createDocumentFragment();
     const pastFragment = document.createDocumentFragment();
-    let pastCount = 0;
 
     for (const item of published) {
       const article = document.createElement('article');
@@ -1928,33 +1932,46 @@ document.addEventListener('keydown', (event) => {
       const rawEndKey = cmsDateKey(item.endDate);
       const endKey = rawEndKey && rawEndKey >= startKey ? rawEndKey : startKey;
       const isPast = endKey && endKey < todayKey;
-      const isOngoing = startKey && startKey <= todayKey && endKey >= todayKey && rawEndKey > startKey;
+      const isOngoing = startKey && startKey <= todayKey && endKey >= todayKey;
       if (isOngoing) {
         const status = document.createElement('span');
         status.className = 'event-ongoing-badge';
-        status.textContent = PAGE_LANG === 'fr' ? 'En cours' : 'W trakcie';
+        status.textContent = endKey === startKey
+          ? lText('Dzisiaj','Aujourd’hui')
+          : lText('W trakcie','En cours');
         title.after(status);
+        ongoingFragment.append(article);
+      } else if (isPast) {
+        pastFragment.append(article);
+      } else {
+        upcomingFragment.append(article);
       }
-      if (isPast) { pastFragment.append(article); pastCount++; } else { fragment.append(article); }
     }
 
-    if (!published.length) {
-      const empty = document.createElement('p');
-      empty.className = 'note';
-      empty.textContent = lText('Obecnie brak opublikowanych wydarzeń.','Aucun événement publié pour le moment.');
-      fragment.append(empty);
-    } else if (pastCount) {
-      if (!fragment.childNodes.length) {
-        const emptyUpcoming = document.createElement('p');
-        emptyUpcoming.className = 'note';
-        emptyUpcoming.textContent = lText('Obecnie brak nadchodzących wydarzeń.','Aucun événement à venir pour le moment.');
-        fragment.append(emptyUpcoming);
+    const appendEventGroup = (group, className, heading, emptyMessage) => {
+      const groupTitle = document.createElement('h3');
+      groupTitle.className = 'events-group-title ' + className;
+      groupTitle.textContent = heading;
+      fragment.append(groupTitle);
+      if (group.childNodes.length) {
+        fragment.append(group);
+      } else {
+        const empty = document.createElement('p');
+        empty.className = 'note events-empty';
+        empty.textContent = emptyMessage;
+        fragment.append(empty);
       }
-      const pastTitle = document.createElement('h3');
-      pastTitle.className = 'events-past-title';
-      pastTitle.textContent = lText('Minione wydarzenia','Événements passés');
-      fragment.append(pastTitle, pastFragment);
-    }
+    };
+
+    appendEventGroup(ongoingFragment, 'events-ongoing-title',
+      lText('Wydarzenia w trakcie','Événements en cours'),
+      lText('Obecnie nie odbywają się żadne wydarzenia.','Aucun événement en cours pour le moment.'));
+    appendEventGroup(upcomingFragment, 'events-upcoming-title',
+      lText('Nadchodzące wydarzenia','Événements à venir'),
+      lText('Obecnie brak nadchodzących wydarzeń.','Aucun événement à venir pour le moment.'));
+    appendEventGroup(pastFragment, 'events-past-title',
+      lText('Minione wydarzenia','Événements passés'),
+      lText('Brak minionych wydarzeń.','Aucun événement passé.'));
 
     container.replaceChildren(fragment);
   } catch (error) {
