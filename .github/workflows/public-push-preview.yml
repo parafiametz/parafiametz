@@ -1,0 +1,33 @@
+name: Preview parish notifications
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'content/aktualnosci.json'
+      - 'content/wydarzenia.json'
+      - 'content/strona-glowna.json'
+      - 'scripts/public_push_preview.py'
+      - '.github/workflows/public-push-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check detection logic
+        run: python3 scripts/public_push_preview.py --self-test
+      - name: Preview messages only (no delivery)
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "No previous revision; self-tests only."
+          else
+            python3 scripts/public_push_preview.py --before "$BEFORE" --after "$AFTER"
+          fi
