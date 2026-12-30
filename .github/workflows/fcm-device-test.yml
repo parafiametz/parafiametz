@@ -1,0 +1,49 @@
+name: Test parish push on one device
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: Destination tab
+        type: choice
+        options:
+          - mass
+          - announcements
+          - events
+        default: mass
+      language:
+        description: Notification language
+        type: choice
+        options:
+          - pl
+          - fr
+        default: pl
+      deliver:
+        description: Send real notification to test device only
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate sender syntax
+        run: python3 -m py_compile scripts/fcm_send.py
+      - name: Test FCM on configured device
+        env:
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          FCM_TEST_DEVICE_TOKEN: ${{ secrets.FCM_TEST_DEVICE_TOKEN }}
+          CATEGORY: ${{ inputs.category }}
+          LANGUAGE: ${{ inputs.language }}
+          DELIVER: ${{ inputs.deliver }}
+        run: |
+          if [ "$DELIVER" = "true" ]; then
+            python3 scripts/fcm_send.py --category "$CATEGORY" --language "$LANGUAGE" --deliver
+          else
+            python3 scripts/fcm_send.py --category "$CATEGORY" --language "$LANGUAGE"
+          fi
