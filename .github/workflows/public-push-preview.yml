@@ -1,4 +1,4 @@
-name: Preview parish notifications
+name: Parish notifications - preview and delivery
 on:
   workflow_dispatch:
   push:
@@ -8,20 +8,24 @@ on:
       - 'content/wydarzenia.json'
       - 'content/strona-glowna.json'
       - 'scripts/public_push_preview.py'
+      - 'scripts/public_push_delivery.py'
+      - 'scripts/fcm_send.py'
       - '.github/workflows/public-push-preview.yml'
 permissions:
   contents: read
 jobs:
-  preview:
+  notifications:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check detection logic
-        run: python3 scripts/public_push_preview.py --self-test
-      - name: Preview messages only (no delivery)
+          persist-credentials: false
+      - name: Check detection and delivery mode logic
+        run: python3 scripts/public_push_delivery.py --self-test
+      - name: Preview messages
         env:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
@@ -31,3 +35,12 @@ jobs:
           else
             python3 scripts/public_push_preview.py --before "$BEFORE" --after "$AFTER"
           fi
+      - name: Send only after publication, when explicitly enabled
+        if: github.event_name == 'push' && github.run_attempt == 1 && github.event.before != '0000000000000000000000000000000000000000' && (vars.FCM_PUBLIC_PUSH_MODE == 'test' || vars.FCM_PUBLIC_PUSH_MODE == 'live')
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          MODE: ${{ vars.FCM_PUBLIC_PUSH_MODE }}
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          FCM_TEST_DEVICE_TOKEN: ${{ secrets.FCM_TEST_DEVICE_TOKEN }}
+        run: python3 scripts/public_push_delivery.py --before "$BEFORE" --after "$AFTER" --mode "$MODE"
