@@ -1,0 +1,75 @@
+name: Test public push subscriptions
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: Notification category
+        type: choice
+        options:
+          - mass
+          - announcements
+          - events
+        default: mass
+      language:
+        description: Subscriber language
+        type: choice
+        options:
+          - pl
+          - fr
+        default: pl
+      deliver:
+        description: Send a marked TEST message to ALL subscribers of selected topic
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.FCM_PUBLIC_PUSH_MODE == 'test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test selected public subscription topic
+        env:
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          CATEGORY: ${{ inputs.category }}
+          LANGUAGE: ${{ inputs.language }}
+          DELIVER: ${{ inputs.deliver }}
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os
+          from fcm_send import authorize, send, CATEGORIES, LANGUAGES
+          category = os.environ["CATEGORY"]
+          lang = os.environ["LANGUAGE"]
+          if category not in CATEGORIES or lang not in LANGUAGES:
+              raise SystemExit("Invalid test parameters")
+          deliver = os.environ["DELIVER"] == "true"
+          names = {
+              "mass": ("Msze Święte", "Messes"),
+              "announcements": ("Ogłoszenia", "Annonces"),
+              "events": ("Wydarzenia", "Événements"),
+          }
+          name = names[category][0 if lang == "pl" else 1]
+          body = ("Test preferencji powiadomień. Nie wymaga żadnego działania."
+                  if lang == "pl" else
+                  "Test des préférences de notification. Aucune action nécessaire.")
+          topic = f"parish_{category}_{lang}_v1"
+          message = {
+              "topic": topic,
+              "notification": {"title": "[TEST] " + name + " – " + lang.upper(), "body": body},
+              "data": {"category": category},
+              "android": {"ttl": "60s"},
+          }
+          try:
+              token = authorize()
+              send(token, message, validate_only=True)
+              if deliver:
+                  send(token, message, validate_only=False)
+              print("FCM accepted " + ("delivery" if deliver else "validation only") + ": " + topic)
+          except Exception as exc:
+              print("Subscription test failed:", type(exc).__name__)
+              raise SystemExit(1) from None
+          PY
