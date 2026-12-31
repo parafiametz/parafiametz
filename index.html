@@ -844,7 +844,10 @@
   .mission-map-note a{color:var(--burgundy);font-weight:600}
   @media(max-width:820px){.france-missions-layout{grid-template-columns:1fr}.france-map-wrap{order:-1;min-height:0}.mission-list-panel{max-height:360px}.france-map{max-width:520px}}
 
-  #sec-zrozumiec-wiare .faith-preview{max-width:760px;margin:12px auto;padding:clamp(28px,6vw,64px) clamp(20px,4vw,48px);text-align:center;border:1px solid rgba(169,130,44,.35);border-radius:16px;background:rgba(255,255,255,.55)}
+  /* Faith: same centered desktop content column as the other parish sections. */
+  #sec-zrozumiec-wiare{width:calc(100vw - 280px - 112px);max-width:none}
+  @media(max-width:860px){#sec-zrozumiec-wiare{width:100%;max-width:none}}
+  #sec-zrozumiec-wiare .faith-preview{width:100%;max-width:900px;margin:12px auto;padding:clamp(28px,6vw,64px) clamp(20px,4vw,48px);text-align:center;border:1px solid rgba(169,130,44,.35);border-radius:16px;background:rgba(255,255,255,.55)}
   #sec-zrozumiec-wiare .faith-preview-icon{color:#92722D;margin:0 auto 18px;line-height:0}
   #sec-zrozumiec-wiare .faith-preview h2{margin:0 0 12px;text-align:center}
   #sec-zrozumiec-wiare #faith-preview-status{font-size:clamp(1.25rem,3vw,1.65rem);font-weight:600;color:#92722D;margin:0 0 16px;text-align:center}
