@@ -52,6 +52,15 @@ jobs:
                       if not rel.startswith("media/") or not (root / rel).is_file():
                           errors.append(f"{path}: item {i} references missing/invalid image {image}")
 
+          faith_path = root / "content" / "zrozumiec-wiare.json"
+          if faith_path.exists():
+              sys.path.insert(0, str(root / "scripts"))
+              try:
+                  from public_push_preview import faith_ids
+                  faith_ids(json.loads(faith_path.read_text(encoding="utf-8")))
+              except Exception as exc:
+                  errors.append(f"{faith_path}: {exc}")
+
           if errors:
               print("\n".join("ERROR: " + e for e in errors))
               sys.exit(1)

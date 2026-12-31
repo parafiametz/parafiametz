@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 PROJECT = "parafia-metz-app-test"
 SENDER_PROJECT = "parafia-metz-notifications"
 SENDER = "parish-push-sender@parafia-metz-notifications.iam.gserviceaccount.com"
-CATEGORIES = ("announcements", "mass", "events")
+CATEGORIES = ("announcements", "mass", "events", "faith")
 LANGUAGES = ("pl", "fr")
 
 

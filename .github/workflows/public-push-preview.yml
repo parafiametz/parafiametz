@@ -6,6 +6,7 @@ on:
     paths:
       - 'content/aktualnosci.json'
       - 'content/wydarzenia.json'
+      - 'content/zrozumiec-wiare.json'
       - 'content/strona-glowna.json'
       - 'scripts/public_push_preview.py'
       - 'scripts/public_push_delivery.py'

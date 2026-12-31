@@ -9,6 +9,7 @@ on:
           - mass
           - announcements
           - events
+          - faith
         default: mass
       language:
         description: Subscriber language
@@ -51,6 +52,7 @@ jobs:
               "mass": ("Msze Święte", "Messes"),
               "announcements": ("Ogłoszenia", "Annonces"),
               "events": ("Wydarzenia", "Événements"),
+              "faith": ("Wiara", "Foi"),
           }
           name = names[category][0 if lang == "pl" else 1]
           body = ("Test preferencji powiadomień. Nie wymaga żadnego działania."

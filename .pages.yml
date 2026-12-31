@@ -1229,3 +1229,45 @@ content:
         label: Libellé de la source
         type: string
         required: false
+
+  - name: zrozumiec_wiare
+    label: Zrozumieć wiarę — artykuły
+    type: file
+    path: content/zrozumiec-wiare.json
+    format: json
+    operations:
+      delete: false
+    fields:
+      - name: items
+        label: Artykuły zatwierdzone do publikacji
+        description: Nie zapisuj poufnych projektów w publicznym repozytorium. Zachowuj stały identyfikator artykułu po publikacji.
+        type: object
+        list:
+          collapsible:
+            collapsed: true
+            summary: "{title}"
+        fields:
+          - name: id
+            label: Stały identyfikator (małe litery ASCII, cyfry i myślniki)
+            type: string
+            required: true
+          - name: title
+            label: Tytuł
+            type: string
+            required: true
+          - name: date
+            label: Data publikacji (DD/MM/RRRR)
+            type: string
+            required: true
+          - name: body
+            label: Treść
+            type: rich-text
+            required: true
+            options:
+              format: html
+              switcher: false
+              media: false
+          - name: published
+            label: Publikuj na stronie i w aplikacji (wysyła PUSH)
+            type: boolean
+            default: false

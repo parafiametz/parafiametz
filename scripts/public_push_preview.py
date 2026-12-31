@@ -8,8 +8,11 @@ from zoneinfo import ZoneInfo
 
 FILES = {"announcements": "content/aktualnosci.json",
          "events": "content/wydarzenia.json",
-         "mass": "content/strona-glowna.json"}
+         "mass": "content/strona-glowna.json",
+         "faith": "content/zrozumiec-wiare.json"}
 COPY = {
+    "faith": {"pl": ("Nowy artykuł – Zrozumieć wiarę", "Przeczytaj nowy artykuł w dziale Wiara."),
+              "fr": ("Nouvel article – Comprendre la foi", "Découvrez le nouvel article dans la rubrique Foi.")},
     "announcements": {"pl": ("Nowe ogłoszenia duszpasterskie", "Sprawdź najnowsze ogłoszenia w aplikacji Parafia Metz."),
                       "fr": ("Nouvelles annonces paroissiales", "Consultez les nouvelles annonces dans l’application Parafia Metz.")},
     "events": {"pl": ("Nowe wydarzenie parafialne", "Sprawdź najnowsze wydarzenia w aplikacji Parafia Metz."),
@@ -21,6 +24,10 @@ COPY = {
 def load(rev, path):
     if not re.fullmatch(r"[a-fA-F0-9]{40,64}", rev) or set(rev) == {"0"}:
         raise ValueError("A valid previous commit is required; refusing to treat all content as new.")
+    # The first deployment introduces an empty faith feed; old revisions lack it.
+    if path == FILES["faith"] and not subprocess.check_output(
+            ["git", "ls-tree", rev, "--", path], text=True).strip():
+        return {"items": []}
     return json.loads(subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True))
 
 def parse_date(value):
@@ -71,12 +78,28 @@ def mass_state(data, now):
         return ("normal", fallback)
     return ("unconfirmed",)
 
+def faith_ids(data):
+    ids = set()
+    for item in data.get("items", []):
+        if item.get("published") is not True:
+            continue
+        key = item.get("id")
+        if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,119}", key) or key in ids:
+            raise ValueError("Invalid or duplicate published faith article ID")
+        if not parse_date(item.get("date")) or not all(isinstance(item.get(k), str) and item[k].strip() for k in ("title", "body")):
+            raise ValueError("Incomplete published faith article")
+        ids.add(key)
+    return ids
+
+
 def plan(old, new, now):
     changed = []
     for category in ("announcements", "events"):
         events = category == "events"
         if published(new[category], now.date(), events) - published(old[category], now.date(), events):
             changed.append(category)
+    if faith_ids(new.get("faith", {})) - faith_ids(old.get("faith", {})):
+        changed.append("faith")
     if mass_state(old["mass"], now) != mass_state(new["mass"], now):
         changed.append("mass")
     return [{"topic": f"parish_{category}_{lang}_v1",
@@ -108,6 +131,16 @@ def self_test():
     new = deepcopy(old)
     new["mass"]["paragraph1"] = "Unrelated website change"
     assert plan(old, new, now) == []
+    new = deepcopy(old)
+    new["faith"] = {"items": [{"id":"test-faith","title":"Test","body":"<p>Text</p>","date":"30/12/2026","published":False}]}
+    assert plan(old, new, now) == []
+    new["faith"]["items"][0]["published"] = True
+    assert [m["topic"] for m in plan(old, new, now)] == ["parish_faith_pl_v1","parish_faith_fr_v1"]
+    previous = deepcopy(new)
+    new["faith"]["items"][0].update(title="Corrected title", body="<p>Edited text</p>")
+    assert plan(previous, new, now) == []
+    new["faith"]["items"][0]["published"] = False
+    assert plan(previous, new, now) == []
     print("All public notification preview checks passed.")
 
 if __name__ == "__main__":

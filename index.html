@@ -848,6 +848,7 @@
   #sec-zrozumiec-wiare{width:calc(100vw - 280px - 112px);max-width:none}
   @media(max-width:860px){#sec-zrozumiec-wiare{width:100%;max-width:none}}
   #sec-zrozumiec-wiare .faith-preview{width:100%;max-width:900px;margin:12px auto;padding:clamp(28px,6vw,64px) clamp(20px,4vw,48px);text-align:center;border:1px solid rgba(169,130,44,.35);border-radius:16px;background:rgba(255,255,255,.55)}
+  #sec-zrozumiec-wiare .faith-preview[hidden]{display:none}
   #sec-zrozumiec-wiare .faith-preview-icon{color:#92722D;margin:0 auto 18px;line-height:0}
   #sec-zrozumiec-wiare .faith-preview h2{margin:0 0 12px;text-align:center}
   #sec-zrozumiec-wiare #faith-preview-status{font-size:clamp(1.25rem,3vw,1.65rem);font-weight:600;color:#92722D;margin:0 0 16px;text-align:center}
@@ -1150,6 +1151,7 @@
           <p id="faith-preview-status">Już wkrótce</p>
           <p id="faith-preview-description">Miejsce, w którym będziemy wspólnie odkrywać głębię wiary, Pisma Świętego i tradycji Kościoła.</p>
         </div>
+        <div id="faith-articles" class="events-list" aria-live="polite"></div>
       </section>
 
       <!-- MISJA -->
@@ -2661,6 +2663,35 @@ loadEditableSection(localeContentPath('kosciol'), data => {
       window.addEventListener('focus',render);
     })
     .catch(error=>console.error('Loading next Sunday Mass:',error));
+})();
+</script>
+<script>
+(async function loadFaithArticles(){
+  const list=document.getElementById('faith-articles');
+  const preview=document.querySelector('#sec-zrozumiec-wiare .faith-preview');
+  if(!list||!preview)return;
+  try{
+    const response=await fetch('./content/zrozumiec-wiare.json',{cache:'no-store'});
+    if(!response.ok)throw Error('Faith content unavailable');
+    const data=await response.json();
+    const items=(Array.isArray(data.items)?data.items:[]).filter(x=>x&&x.published===true&&typeof x.title==='string'&&typeof x.body==='string'&&/^\d{2}\/\d{2}\/\d{4}$/.test(x.date));
+    items.sort((a,b)=>b.date.split('/').reverse().join('').localeCompare(a.date.split('/').reverse().join('')));
+    if(!items.length)return;
+    preview.hidden=true;
+    if(PAGE_LANG==='fr'){
+      const note=document.createElement('p');note.className='note';note.textContent='Les articles sont publiés en polonais.';list.append(note);
+    }
+    for(const item of items){
+      const card=document.createElement('article');card.className='event-card';
+      const title=document.createElement('h3');title.textContent=item.title;
+      const date=document.createElement('p');date.className='note';date.textContent=item.date;
+      const body=document.createElement('div');body.className='announcement-body align-justify';
+      renderSafeRichText(body,item.body);
+      card.append(title,date,body);list.append(card);
+    }
+  }catch(_){
+    const note=document.createElement('p');note.className='note';note.textContent=lText('Nie udało się sprawdzić nowych artykułów. Odśwież stronę.','Impossible de vérifier les nouveaux articles. Actualisez la page.');list.append(note);
+  }
 })();
 </script>
 <!-- Privacy-minimised, cookie-free aggregate audience measurement. No visible widget. -->
