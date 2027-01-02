@@ -96,16 +96,17 @@ def plan(old, new, now):
     changed = []
     for category in ("announcements", "events"):
         events = category == "events"
-        if published(new[category], now.date(), events) - published(old[category], now.date(), events):
-            changed.append(category)
-    if faith_ids(new.get("faith", {})) - faith_ids(old.get("faith", {})):
-        changed.append("faith")
+        added = published(new[category], now.date(), events) - published(old[category], now.date(), events)
+        for date, title in sorted(added):
+            changed.append((category, {"article_date": date, "article_title": title}))
+    for article_id in sorted(faith_ids(new.get("faith", {})) - faith_ids(old.get("faith", {}))):
+        changed.append(("faith", {"article_id": article_id}))
     if mass_state(old["mass"], now) != mass_state(new["mass"], now):
-        changed.append("mass")
+        changed.append(("mass", {}))
     return [{"topic": f"parish_{category}_{lang}_v1",
              "notification": {"title": COPY[category][lang][0], "body": COPY[category][lang][1]},
-             "data": {"category": category}}
-            for category in changed for lang in ("pl", "fr")]
+             "data": {"category": category, **target}}
+            for category, target in changed for lang in ("pl", "fr")]
 
 def self_test():
     from copy import deepcopy
@@ -117,11 +118,16 @@ def self_test():
     assert plan(old, new, now) == []
     new["announcements"]["items"][0]["published"] = True
     assert [m["topic"] for m in plan(old, new, now)] == ["parish_announcements_pl_v1","parish_announcements_fr_v1"]
+    assert all(m["data"] == {"category": "announcements", "article_date": "2026-12-30", "article_title": "Test"} for m in plan(old, new, now))
+    new["announcements"]["items"].append({"title":"Other  title","date":"03/01/2027","published":True})
+    assert len(plan(old, new, now)) == 4
+    assert {m["data"]["article_title"] for m in plan(old, new, now)} == {"Test", "Other title"}
     new = deepcopy(old)
     new["events"]["items"].append({"title":"Past","date":"01/12/2026","published":True})
     assert plan(old, new, now) == []
     new["events"]["items"][0]["endDate"] = "04/01/2027"
     assert len(plan(old, new, now)) == 2
+    assert all(m["data"] == {"category":"events", "article_date":"2026-12-01", "article_title":"Past"} for m in plan(old, new, now))
     new = deepcopy(old)
     new["mass"].update(sundayMassSeason="notice", sundayMassReturnSeason="winter",
                        sundayMassNoticeDate="03/01/2027", sundayMassNoticePl="Parking zamknięty")
@@ -136,6 +142,7 @@ def self_test():
     assert plan(old, new, now) == []
     new["faith"]["items"][0]["published"] = True
     assert [m["topic"] for m in plan(old, new, now)] == ["parish_faith_pl_v1","parish_faith_fr_v1"]
+    assert all(m["data"] == {"category":"faith", "article_id":"test-faith"} for m in plan(old, new, now))
     previous = deepcopy(new)
     new["faith"]["items"][0].update(title="Corrected title", body="<p>Edited text</p>")
     assert plan(previous, new, now) == []
